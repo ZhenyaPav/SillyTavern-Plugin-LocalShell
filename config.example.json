@@ -1,0 +1,9 @@
+{
+  "homesRoot": "data/default-user/shell-homes",
+  "allowNetwork": true,
+  "defaultTimeoutMs": 30000,
+  "maxTimeoutMs": 120000,
+  "maxOutputBytes": 262144,
+  "roMounts": [],
+  "rwMounts": []
+}
