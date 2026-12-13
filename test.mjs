@@ -111,14 +111,14 @@ test('live bwrap: per-char home isolation, group /shared, RO mount, raw newlines
     };
 
     try {
-        // 1. Character home & host isolation
+        // 1. Character home, synthetic /etc/passwd identity, & host isolation
         const res1 = await execInSandbox({
-            command: 'pwd && echo "$HOME" && echo "secret-a" > ~/private.txt && ls /home',
+            command: 'whoami && pwd && echo "$HOME" && echo "secret-a" > ~/private.txt && ls /home',
             charSlug: 'alice',
             config,
         });
         assert.equal(res1.exitCode, 0, res1.stderr);
-        assert.match(res1.stdout, /^\/home\/alice\n\/home\/alice\nalice\n$/);
+        assert.match(res1.stdout, /^alice\n\/home\/alice\n\/home\/alice\nalice\n$/);
 
         // Host ~/.ssh must not be visible
         const sshCheck = await execInSandbox({

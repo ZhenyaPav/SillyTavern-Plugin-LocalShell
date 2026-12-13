@@ -217,6 +217,50 @@ function addSystemEntry(args, sysPath) {
 }
 
 /**
+ * Ensure synthetic per-character /etc/passwd and /etc/group files exist so tools like
+ * ssh, git, whoami, and python resolve getpwuid(uid) to <homeUser> and <homeDir>
+ * without exposing the host's /etc/passwd.
+ * @param {string} homesRootAbs
+ * @param {string} homeUser
+ * @param {string} homeDir
+ * @returns {{ passwdPath: string, groupPath: string }}
+ */
+function ensureSyntheticIdentityFiles(homesRootAbs, homeUser, homeDir) {
+    const uid = typeof process.getuid === 'function' ? process.getuid() : 1000;
+    const gid = typeof process.getgid === 'function' ? process.getgid() : 1000;
+    const etcDir = path.join(homesRootAbs, '.bwrap-etc');
+    fs.mkdirSync(etcDir, { recursive: true });
+
+    const passwdLines = uid === 0
+        ? [`${homeUser}:x:0:0:${homeUser}:${homeDir}:/bin/bash`]
+        : [
+            'root:x:0:0:root:/root:/bin/bash',
+            `${homeUser}:x:${uid}:${gid}:${homeUser}:${homeDir}:/bin/bash`,
+        ];
+    const groupLines = gid === 0
+        ? [`${homeUser}:x:0:`]
+        : [
+            'root:x:0:',
+            `${homeUser}:x:${gid}:`,
+        ];
+
+    const passwdContent = passwdLines.join('\n') + '\n';
+    const groupContent = groupLines.join('\n') + '\n';
+
+    const passwdPath = path.join(etcDir, `${homeUser}.passwd`);
+    const groupPath = path.join(etcDir, `${homeUser}.group`);
+
+    if (!fs.existsSync(passwdPath) || fs.readFileSync(passwdPath, 'utf8') !== passwdContent) {
+        fs.writeFileSync(passwdPath, passwdContent, { mode: 0o644 });
+    }
+    if (!fs.existsSync(groupPath) || fs.readFileSync(groupPath, 'utf8') !== groupContent) {
+        fs.writeFileSync(groupPath, groupContent, { mode: 0o644 });
+    }
+
+    return { passwdPath, groupPath };
+}
+
+/**
  * Build bubblewrap CLI arguments for a sandboxed command execution.
  * Ensures per-character and group host directories exist.
  * @param {object} options
@@ -305,6 +349,10 @@ export function buildBwrapArgs({ command, charSlug, groupSlug = null, groupMode 
             args.push('--bind', hostGroupDir, sharedDir);
         }
     }
+
+    // Dynamic synthetic /etc/passwd and /etc/group for the active character/group
+    const { passwdPath, groupPath } = ensureSyntheticIdentityFiles(homesRootAbs, homeUser, homeDir);
+    args.push('--ro-bind', passwdPath, '/etc/passwd', '--ro-bind', groupPath, '/etc/group');
 
     // Extra server-configured read-only and read-write mounts
     const addConfiguredMounts = (mounts, flag) => {
