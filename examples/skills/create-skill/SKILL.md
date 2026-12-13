@@ -1,9 +1,9 @@
 ---
 name: create-skill
-description: Create or update a concise reusable SKILL.md in /home/{{char}}/skills/.
+description: Create or update a concise reusable SKILL.md in $HOME/skills/.
 ---
 
-Save personal skills to `/home/{{char}}/skills/<skill-name>/SKILL.md` (lowercase kebab-case directory name).
+Save personal skills to `$HOME/skills/<skill-name>/SKILL.md` (lowercase kebab-case directory name; create `$HOME/skills/<skill-name>` with `mkdir -p` first).
 
 Format:
 ```markdown
